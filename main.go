@@ -521,6 +521,10 @@ func (a *AppService) routes(server *http.Server) http.Handler {
 		respondJSON(w, map[string]string{"status": "ok", "service": "aeris-hcmc-portable"})
 	})
 	mux.HandleFunc("/api/shutdown", func(w http.ResponseWriter, r *http.Request) {
+		if os.Getenv("PORT") != "" {
+    http.Error(w, "Disabled in cloud mode", http.StatusForbidden)
+    return
+}
 		if r.Method != "POST" || r.Header.Get("X-AERIS-Action") != "shutdown" {
 			reject(w, 403, "không cho phép dừng máy chủ")
 			return
@@ -669,6 +673,9 @@ func main() {
 	photosDisabled = *noOnline
 	startPhotos()
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
+if cloudPort := os.Getenv("PORT"); cloudPort != "" {
+    addr = "0.0.0.0:" + cloudPort
+}
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
 		listener, err = net.Listen("tcp", "127.0.0.1:0")
