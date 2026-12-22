@@ -1,0 +1,13 @@
+/* Cohesive C7 frontend skin while preserving original research dashboard. */
+:root{--navy:#123b58;--blue:#1173ac;--orange:#ef8d2e}
+.c7-empty{height:100%;min-height:230px;display:grid;place-items:center;padding:22px;color:#71899b;text-align:center;font-size:13px;line-height:1.7;background:#f8fbfd;border-radius:7px}
+.c7-plot{height:265px;min-height:265px;overflow:hidden}
+.c7-plot .js-plotly-plot{height:100%!important}
+.banner img{object-fit:cover;object-position:center;animation:photoMove 35s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){.banner img{animation:none}}
+.side-main .aqi-name{font-size:15px}.side-bottom b{font-size:31px}.data-time{line-height:1.5}
+.meter{position:relative}.meter span{position:absolute!important;top:-3px!important;transition:left .5s ease}
+.nav-inner{min-width:0}.navigation{overflow:auto hidden;scrollbar-width:none}.navigation::-webkit-scrollbar{display:none}
+@media(max-width:1100px){.navigation a{padding:0 12px;font-size:12px}}
+@media(max-width:820px){.navigation{overflow:visible}.navigation a{padding:13px 15px}}
+.footer dl dd{overflow-wrap:anywhere}

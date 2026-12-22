@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#102d34" />
+  <meta name="description" content="Đồ án tốt nghiệp Nguyễn Lê Ngọc Châu: Xây dựng mô hình dự báo PM2.5 tại TP.HCM bằng học sâu kết hợp Explainable AI (XAI). Website chạy độc lập trên localhost." />
+  <title>AERIS — Dự báo PM2.5 tại TP.HCM</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/assets/aeris-ui.css" />
+  <script defer src="/assets/plotly.min.js"></script>
+  <script defer src="/assets/app.js"></script>
+  <script defer src="/assets/daypart.js"></script>
+  <script defer src="/assets/heroscene.js"></script>
+  <script defer src="/assets/student.js"></script>
+<style>.c7-back-link{font:650 13px/1.2 Segoe UI,Arial,sans-serif;color:#1673a4;text-decoration:none;border:1px solid #d0e2eb;border-radius:5px;padding:9px 12px;background:#fff}.c7-back-link:hover{background:#e9f5fa}@media(max-width:930px){.c7-back-link{font-size:11px;padding:7px}}</style></head>
+<body data-page="overview">
+  <div id="loadingBar" class="loading-bar"></div>
+  <header class="topnav" id="topnav">
+    <div class="topnav-inner">
+      <button class="tn-brand" type="button" data-goto="overview" aria-label="AERIS - Trở về tổng quan">
+        <span class="tn-logo" aria-hidden="true"><svg viewBox="0 0 44 44" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 15c6-7 12-7 18 0s12 7 18 0M4 25c6-7 12-7 18 0s12 7 18 0M4 35c6-7 12-7 18 0s12 7 18 0" stroke="currentColor" stroke-width="3.1" stroke-linecap="round"/></svg></span>
+        <span class="tn-wordmark"><span class="tn-name">AERIS</span><span class="tn-sub">Chất lượng không khí TP.HCM</span></span>
+      </button>
+      <nav class="tn-menu" id="sidebar" aria-label="Điều hướng chính">
+        <button class="nav-item active" data-nav="overview" aria-current="page">Tổng quan</button>
+        <button class="nav-item" data-nav="forecast">Dự báo</button>
+        <button class="nav-item" data-nav="models">Đánh giá mô hình</button>
+        <button class="nav-item" data-nav="xai">Giải thích XAI</button>
+        <button class="nav-item" data-nav="data">Dữ liệu</button>
+        <button class="nav-item" data-nav="method">Phương pháp</button>
+      </nav>
+      <div class="tn-right"><a class="c7-back-link" href="/" title="Về giao diện trang chủ">⌂ Trang chủ</a><a class="c7-back-link" href="/aqi" title="Chỉ số không khí hiện tại">AQI</a>
+        <button class="tn-cta" type="button" data-goto="forecast">Dự báo 6 giờ <span aria-hidden="true">↗</span></button>
+        <button class="tn-icon" id="helpButton" type="button" title="Thông tin dữ liệu" aria-label="Thông tin dữ liệu">i</button>
+        <button class="tn-icon shutdown-icon" id="shutdownButton" type="button" title="Tắt AERIS trên máy" aria-label="Tắt AERIS">⏻</button>
+        <button class="tn-icon tn-burger" id="menuToggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Mở menu">☰</button>
+      </div>
+    </div>
+    <span id="breadcrumbCurrent" hidden></span><span id="sideModelName" hidden></span>
+  </header>
+
+  <main class="main-content" id="mainContent">
+    <div class="notice" id="globalError" role="alert" hidden></div>
+
+    <!-- ============ TỔNG QUAN ============ -->
+    <section class="page-panel active" id="page-overview">
+      <div class="hs-hero" id="heroScene" tabindex="-1">
+        <div class="hs-layers" aria-hidden="true"><div class="hs-layer is-on" id="hsA"></div><div class="hs-layer" id="hsB"></div></div>
+        <canvas class="hs-dust" id="hsDust" aria-hidden="true"></canvas>
+        <div class="hs-scrim" aria-hidden="true"></div>
+        <div class="hs-content">
+          <div class="hs-copy">
+            <p class="hs-greet"><span id="sceneSymbol" aria-hidden="true">☾</span> <span id="sceneGreeting">Chào buổi tối!</span><span class="hs-greet-separator" aria-hidden="true">·</span><span class="hs-clock"><span id="sceneClock">--:--</span> (UTC+7)</span><span id="sceneModeLabel" hidden></span></p>
+            <div class="hs-eyebrow"><span class="tiny-pulse"></span> THEO DÕI &amp; DỰ BÁO KHÔNG KHÍ · TP.HCM</div>
+            <h1>Hiểu chất lượng <br />không khí hôm nay.</h1>
+            <p class="hs-lead">Theo dõi PM2.5 tại TP. Hồ Chí Minh và khám phá diễn biến trong 6 giờ tới qua các mô hình học sâu.</p>
+            <div class="hs-actions"><button class="hs-btn primary" type="button" data-goto="forecast">Xem dự báo <span aria-hidden="true">→</span></button><button class="hs-btn ghost" type="button" data-goto="models">Tìm hiểu kết quả <span aria-hidden="true">↗</span></button></div>
+          </div>
+          <aside class="hs-reading" aria-label="Quan trắc cuối trong bộ dữ liệu">
+            <span class="hs-reading-label">PM2.5 <span class="hs-reading-punct">/</span> <span id="heroTimestamp">Đang cập nhật</span></span>
+            <div class="hs-reading-value"><strong id="heroPM" class="num">—</strong><span>µg/m³</span></div>
+            <div class="band-chip on-dark" id="heroBand"></div>
+            <p class="hs-reading-note" id="liveSourceNote">Đang kết nối dữ liệu PM2.5 mới…</p>
+          </aside>
+        </div>
+        <div class="hs-bar">
+          <span class="hs-time-indicator"><span class="hs-time-dot" aria-hidden="true"></span><span id="scenePeriodLabel">Hình ảnh TP.HCM theo thời gian trong ngày</span></span>
+          <span class="hs-place-label">TP. Hồ Chí Minh, Việt Nam</span>
+        </div>
+      </div>
+      <div class="ov-body">
+          <div class="section-top"><div><h2 id="overviewHeading">Chất lượng không khí hôm nay</h2><p class="section-lead" id="overviewSubheading">Đang kết nối dữ liệu mới nhất cho khu vực trung tâm thành phố.</p></div><div class="section-side">Đơn vị: µg/m³</div></div>
+          <!-- Chỉ số bổ sung: cùng mốc thời gian, cùng nguồn CAMS/Open-Meteo, độc lập với IQAir. -->
+          <section class="aq-board" aria-labelledby="aqBoardTitle">
+            <div class="aq-board-header">
+              <div><span class="aq-overline">BẢNG TỔNG HỢP</span><h3 id="aqBoardTitle">Chất lượng không khí TP. Hồ Chí Minh</h3><p>Theo dõi nồng độ chất ô nhiễm và các yếu tố thời tiết trong cùng một khung giờ.</p></div>
+              <div class="aq-source-status"><span class="aq-source-dot" aria-hidden="true"></span><span id="aqDataTime">Đang kết nối dữ liệu mới…</span></div>
+            </div>
+            <div class="aq-panel-layout">
+              <div class="aq-primary">
+                <span class="aq-primary-label">Chất lượng không khí <b>US AQI</b></span>
+                <div class="aq-index-line"><strong class="num" id="aqiValue">—</strong><span>US AQI</span></div>
+                <span class="aq-status" id="aqiStatus">Đang cập nhật</span>
+                <div class="aq-spectrum" aria-hidden="true"><span></span></div>
+                <p class="aq-small">AQI Mỹ do Open-Meteo tính từ dữ liệu CAMS, không phải AQI⁺ do IQAir công bố.</p>
+              </div>
+              <div class="aq-pollutants" aria-label="Nồng độ chất ô nhiễm">
+                <div class="aq-metric"><span>PM2.5</span><strong class="num" id="aqPM25">—</strong><small>µg/m³ · bụi mịn</small></div>
+                <div class="aq-metric"><span>PM10</span><strong class="num" id="aqPM10">—</strong><small>µg/m³ · bụi hô hấp</small></div>
+                <div class="aq-metric"><span>O₃</span><strong class="num" id="aqOzone">—</strong><small>µg/m³ · ôzôn</small></div>
+                <div class="aq-metric"><span>NO₂</span><strong class="num" id="aqNO2">—</strong><small>µg/m³ · nitơ đioxit</small></div>
+                <div class="aq-metric"><span>SO₂</span><strong class="num" id="aqSO2">—</strong><small>µg/m³ · lưu huỳnh đioxit</small></div>
+                <div class="aq-metric"><span>CO</span><strong class="num" id="aqCO">—</strong><small>µg/m³ · cacbon monoxit</small></div>
+              </div>
+            </div>
+            <div class="aq-weather" aria-label="Điều kiện khí tượng">
+              <div><span>Nhiệt độ</span><strong class="num" id="aqTemp">—</strong><small>°C</small></div>
+              <div><span>Độ ẩm</span><strong class="num" id="aqHumidity">—</strong><small>%</small></div>
+              <div><span>Tốc độ gió</span><strong class="num" id="aqWind">—</strong><small>km/h</small></div>
+              <div><span>Chỉ số UV</span><strong class="num" id="aqUV">—</strong><small>UV Index</small></div>
+            </div>
+            <div class="aq-disclosure">Dữ liệu ước tính từ CAMS qua Open-Meteo; có thể khác kết quả tại trạm quan trắc. <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Nguồn và phương pháp ↗</a></div>
+          </section>
+          <div class="kpi-row">
+            <article class="kpi-card kpi-duplicate" hidden><div class="kpi-top"><span id="kpiObservedLabel">PM2.5 ước tính mới nhất</span></div><div><strong id="kpiObserved" class="num">—</strong></div><div class="band-chip" id="kpiObservedBand"></div><div class="kpi-foot" id="kpiObservedFoot">Mốc gần nhất có trong tập dữ liệu</div></article>
+            <article class="kpi-card"><div class="kpi-top"><span id="kpiNextLabel">Dự báo sau 1 giờ</span></div><div><strong id="kpiNext" class="num">—</strong></div><div class="band-chip" id="kpiNextBand"></div><div class="kpi-foot" id="kpiNextFoot">—</div></article>
+            <article class="kpi-card"><div class="kpi-top"><span id="kpiPeakLabel">Cao nhất trong 6 giờ tới</span></div><div><strong id="kpiPeak" class="num">—</strong></div><div class="band-chip" id="kpiPeakBand"></div><div class="kpi-foot" id="kpiPeakFoot">—</div></article>
+            <article class="kpi-card"><div class="kpi-top"><span>Sai số mô hình trên tập kiểm tra</span></div><div><strong id="kpiRMSE" class="num">—</strong><small>RMSE</small></div><div class="kpi-foot" id="kpiRMSEFoot">1.557 thời điểm, mỗi thời điểm 6 giờ dự báo</div></article>
+          </div>
+          <div class="split-grid overview-charts">
+            <article class="glass-card wide-card">
+              <div class="card-head"><div><h3 id="overviewChartHeading">Diễn biến PM2.5 và dự báo 6 giờ</h3><p id="overviewChartDetails">Đang cập nhật dữ liệu theo giờ Việt Nam.</p></div><button class="text-link" data-goto="forecast">Xem dự báo chi tiết</button></div>
+              <div class="plot-box tall" id="overviewForecastChart"></div>
+              <div class="chart-footer" id="overviewChartLegend"><span><i class="legend-swatch obs"></i>Ước tính khí quyển</span><span><i class="legend-swatch forecast"></i>Dự báo TCN</span></div>
+            </article>
+            <article class="glass-card compact-card">
+              <div class="card-head"><div><h3>Sai số trên tập kiểm tra</h3><p>RMSE trung bình 6 giờ, thấp hơn là tốt hơn. Vạch xám là mức của cách dự báo giữ nguyên giá trị hiện tại.</p></div></div>
+              <div id="overviewModelBars" class="dot-ranking"></div>
+              <div class="card-callout"><div><strong>Vì sao chọn TCN?</strong><p>TCN có sai số trên tập kiểm định thấp nhất trong bốn mô hình học sâu. Việc chọn không dùng tập kiểm tra. CatBoost là mô hình đối chứng và có sai số kiểm tra thấp nhất.</p></div></div>
+              <button class="text-link block-link" data-goto="models">Xem bảng đánh giá đầy đủ</button>
+            </article>
+          </div>
+      </div>
+    </section>
+
+        <!-- ============ DỰ BÁO ============ -->
+        <section class="page-panel" id="page-forecast">
+          <div class="page-intro"><div><h1>Dự báo PM2.5 cho 6 giờ tới</h1><p>Mô hình sử dụng 48 giờ dữ liệu với 14 biến và xuất ra sáu giá trị dự báo. Có thể lựa chọn dữ liệu mới nhất hoặc bộ dữ liệu thực nghiệm.</p></div></div>
+          <div class="control-bar"><label class="field"><span>Mô hình</span><select id="forecastModel"><option value="TCN">TCN (được chọn)</option><option value="CatBoost">CatBoost (đối chứng)</option><option value="Transformer">Transformer</option><option value="LSTM">LSTM</option><option value="BiLSTM">BiLSTM</option></select></label><label class="field"><span>Dữ liệu đầu vào</span><select id="forecastMode"><option value="live">Dữ liệu mới nhất (CAMS)</option><option value="latest">Dữ liệu nghiên cứu (mốc cuối)</option><option value="test">Mẫu kiểm tra (có giá trị thực)</option></select></label><label class="field control-small" id="sampleWrap" hidden><span>Mẫu kiểm tra số <strong id="sampleCounter">1557 / 1557</strong></span><input type="range" id="sampleIndex" min="0" max="1556" value="1556" /></label><button id="forecastRun" class="btn-dark">Tạo dự báo</button></div>
+
+          <article class="forecast-board">
+            <div class="forecast-board-head">
+              <div><span class="board-context" id="forecastContext">Dự báo tại mốc cuối bộ dữ liệu</span><h3><span id="forecastOrigin">—</span> <small>giờ Việt Nam</small></h3><p id="forecastSummary">—</p></div>
+              <button id="downloadForecast" class="btn-export">Tải dự báo (CSV)</button>
+            </div>
+            <div class="forecast-tiles" id="forecastTiles"></div>
+          </article>
+
+          <article class="glass-card">
+            <div class="card-head"><div><h3>Quan trắc và dự báo theo thời gian</h3><p id="forecastChartCaption">48 giờ quan trắc và dự báo t+1 đến t+6.</p></div></div>
+            <div id="forecastChart" class="plot-box mega"></div>
+          </article>
+          <div class="split-grid equal-grid">
+            <article class="glass-card"><div class="card-head"><div><h3>Cách đọc màu</h3><p>Màu theo các khoảng nồng độ PM2.5 của thang VN_AQI. Thang này áp dụng cho trung bình 24 giờ, nên ở đây chỉ dùng làm mức tham chiếu cho giá trị theo giờ, không phải cảnh báo chính thức.</p></div></div><div class="band-legend" id="bandLegend"></div></article>
+            <article class="glass-card"><div class="card-head"><div><h3>Dự báo từ tệp CSV của bạn</h3><p>Tệp cần 48 giờ liên tục với đủ 14 cột như tệp mẫu. Mô hình chỉ suy luận, không huấn luyện lại.</p></div></div><div class="upload-box"><label class="file-pick" for="csvUpload"><strong>Chọn tệp CSV</strong><span id="csvName">Chưa chọn tệp</span></label><input type="file" accept=".csv,text/csv" id="csvUpload" class="visually-hidden" /><button id="uploadRun" class="btn-dark full-width">Dự báo từ tệp đã chọn</button></div><a class="download-example" href="/api/example-input.csv" download>Tải tệp mẫu (48 giờ, 14 cột)</a><div id="uploadMessage" class="upload-message"></div></article>
+          </div>
+          <p class="scientific-note">Chế độ CAMS sử dụng PM2.5 ước tính trên lưới, không phải phép đo trạm. Kết quả AERIS từ nguồn này chưa được kiểm định độc lập; chế độ dữ liệu nghiên cứu tái hiện thí nghiệm lịch sử.</p>
+        </section>
+
+        <!-- ============ ĐÁNH GIÁ MÔ HÌNH ============ -->
+        <section class="page-panel" id="page-models">
+          <div class="page-intro"><div><h1>Đánh giá mô hình</h1><p>Năm mô hình được kiểm tra trên cùng 1.557 thời điểm của tập kiểm tra (16/01–22/03/2026), mỗi thời điểm dự báo 6 giờ. Dự báo giữ nguyên giá trị hiện tại được thêm làm mức tham chiếu tối thiểu.</p></div></div>
+          <div class="verdict" id="modelVerdict"></div>
+
+          <article class="glass-card">
+            <div class="card-head"><div><h3>Bảng xếp hạng trên tập kiểm tra</h3><p>Xếp theo RMSE trung bình 6 giờ. Thanh ngang dùng chung một thang đo để thấy khoảng cách thật giữa các mô hình.</p></div><a class="text-link" href="/assets/model_summary.csv" download>Tải bảng CSV</a></div>
+            <div class="table-overflow"><table class="leaderboard">
+              <thead><tr><th class="c-rank">Hạng</th><th>Mô hình</th><th class="c-scale">RMSE kiểm tra (µg/m³)</th><th class="num">MAE</th><th class="num">R²</th><th class="num">RMSE kiểm định</th><th class="num">So với giữ nguyên</th></tr></thead>
+              <tbody id="modelTable"></tbody>
+            </table></div>
+            <p class="table-note" id="modelTableNote"></p>
+          </article>
+
+          <div class="split-grid equal-grid">
+            <article class="glass-card"><div class="card-head"><div><h3>Sai số theo từng giờ dự báo</h3><p>Dự báo càng xa thì càng khó. Đường nét đứt là dự báo giữ nguyên.</p></div><div class="segmented" id="horizonMetric"><button data-metric="rmse" class="active">RMSE</button><button data-metric="mae">MAE</button></div></div><div class="plot-box tall" id="horizonChart"></div><div class="chart-key" id="horizonKey"></div></article>
+            <article class="glass-card"><div class="card-head"><div><h3>Giảm sai số so với dự báo giữ nguyên</h3><p>Phần trăm RMSE giảm được ở mỗi giờ. Giá trị âm nghĩa là kém hơn cách giữ nguyên.</p></div></div><div class="plot-box tall" id="gainChart"></div><p class="chart-insight" id="gainInsight"></p></article>
+          </div>
+
+          <div class="section-top top-gap"><div><h2>Phát hiện giờ có PM2.5 cao</h2><p class="section-lead">Đổi dự báo liên tục thành “vượt / không vượt” một ngưỡng để xem mô hình có bắt được các giờ ô nhiễm cao không. Đây là phân tích bổ sung, không phải mô hình phân loại riêng.</p></div></div>
+          <div class="control-bar triple-controls"><label class="field"><span>Mô hình</span><select id="diagnosticsModel"><option value="TCN">TCN</option><option value="CatBoost">CatBoost</option><option value="Transformer">Transformer</option><option value="LSTM">LSTM</option><option value="BiLSTM">BiLSTM</option></select></label><label class="field"><span>Giờ dự báo</span><select id="diagnosticsHorizon"><option value="1">Sau 1 giờ</option><option value="2">Sau 2 giờ</option><option value="3">Sau 3 giờ</option><option value="4">Sau 4 giờ</option><option value="5">Sau 5 giờ</option><option value="6">Sau 6 giờ</option></select></label><label class="field"><span>Ngưỡng <strong id="thresholdValue">35</strong> µg/m³</span><input type="range" id="diagnosticsThreshold" min="15" max="75" step="5" value="35" /></label><button id="diagnosticsRun" class="btn-dark">Cập nhật</button></div>
+          <div class="metric-pills" id="classificationMetrics"></div>
+          <div class="split-grid diag-grid"><article class="glass-card"><div class="card-head"><div><h3>Khả năng phân biệt giờ ô nhiễm cao</h3><p>Xếp hạng theo nồng độ dự báo. Càng sát góc trên thì phân biệt càng tốt.</p></div></div><div id="rocPrChart" class="plot-box tall"></div></article><article class="glass-card"><div class="card-head"><div><h3>Ma trận nhầm lẫn</h3><p id="confusionCaption">Số giờ theo thực tế và theo dự báo.</p></div></div><div class="confusion-wrap" id="confusionBox"></div></article></div>
+          <p class="scientific-note">Ngưỡng ở đây dùng để phân tích độ nhạy, không phải giới hạn pháp lý cho PM2.5 trung bình 1 giờ. Mỗi mô hình học sâu trong bản này được huấn luyện một lần (khởi tạo 2026), nên chênh lệch nhỏ giữa các mô hình chưa đủ để kết luận về ưu thế thống kê.</p>
+        </section>
+
+        <!-- ============ XAI ============ -->
+        <section class="page-panel" id="page-xai">
+          <div class="page-intro"><div><h1>Mô hình dựa vào đâu để dự báo?</h1><p>Hai phương pháp SHAP và Gradient tích phân (IG) chia dự báo của TCN thành phần đóng góp của từng biến ở từng giờ trong quá khứ. Hai phương pháp được đối chiếu với nhau và kiểm tra bằng thí nghiệm che dữ liệu.</p></div></div>
+          <div class="control-bar xai-controls"><label class="field"><span>Phương pháp</span><select id="xaiMethod"><option value="IG">Gradient tích phân (IG)</option><option value="SHAP">SHAP</option></select></label><label class="field"><span>Giải thích dự báo cho</span><select id="xaiHorizon"><option value="1">1 giờ sau</option><option value="2">2 giờ sau</option><option value="3">3 giờ sau</option><option value="4">4 giờ sau</option><option value="5">5 giờ sau</option><option value="6">6 giờ sau</option></select></label><button id="xaiRun" class="btn-dark">Xem giải thích</button></div>
+
+          <article class="glass-card share-card">
+            <div class="card-head"><div><h3 id="xaiShareTitle">Tỷ trọng đóng góp theo nhóm biến</h3><p>Tổng trị tuyệt đối đóng góp của từng nhóm, trên mọi giờ lịch sử.</p></div><dl class="xai-facts"><div><dt>Mẫu được giải thích</dt><dd id="xaiSamples" class="num">—</dd></div><div><dt>Mức đồng thuận SHAP–IG</dt><dd id="xaiSpearman" class="num">—</dd></div><div><dt>Cửa sổ</dt><dd class="num">48 giờ × 14 biến</dd></div></dl></div>
+            <div class="share-bar" id="xaiGroupShare"></div>
+          </article>
+
+          <div class="split-grid xai-main-grid"><article class="glass-card"><div class="card-head"><div><h3>Biến nào quan trọng nhất?</h3><p>Trung bình trị tuyệt đối đóng góp (µg/m³), tô màu theo nhóm biến.</p></div></div><div id="xaiFeatureChart" class="plot-box xai-chart"></div></article><article class="glass-card"><div class="card-head"><div><h3>Đóng góp theo biến và theo giờ trong quá khứ</h3><p>Ô càng đậm, mô hình càng dựa vào biến đó ở giờ đó. Màu bão hòa ở phân vị 98%.</p></div></div><div id="xaiHeatmapChart" class="plot-box xai-chart"></div></article></div>
+          <div class="split-grid equal-grid"><article class="glass-card"><div class="card-head"><div><h3>Hai phương pháp có đồng ý không?</h3><p>Tương quan hạng Spearman giữa thứ hạng biến của SHAP và IG ở mỗi giờ dự báo. Bằng 1 là trùng thứ hạng hoàn toàn.</p></div></div><div class="plot-box medium" id="xaiAgreementChart"></div></article><article class="glass-card"><div class="card-head"><div><h3>Giải thích có trung thực không?</h3><p>Sai số tăng bao nhiêu khi che 10 ô (giờ, biến) quan trọng nhất, so với che 10 ô ngẫu nhiên.</p></div></div><div class="plot-box medium" id="xaiFaithfulnessChart"></div><p class="chart-insight" id="faithInsight"></p></article></div>
+          <p class="scientific-note">Nguồn dữ liệu trực tuyến: CAMS Global Atmospheric Composition Forecasts, cung cấp qua <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Open-Meteo Air Quality API</a>. Theo điều khoản nguồn, ghi nhận CAMS và Open-Meteo. Mô hình AERIS không phải là mô hình CAMS.</p><div class="method-info"><div class="method-heading">Ba bước thực hiện</div><div class="method-cards"><div><span>1. Đầu vào</span><strong>48 giờ × 14 biến</strong><p>Chuẩn hóa bằng thống kê của tập huấn luyện, giữ nguyên thứ tự thời gian.</p></div><div><span>2. Tính đóng góp</span><strong>SHAP và Gradient tích phân</strong><p>SHAP dùng mẫu nền từ tập huấn luyện; IG tích phân từ đầu vào tham chiếu bằng 0 trong không gian chuẩn hóa.</p></div><div><span>3. Kiểm chứng</span><strong>So thứ hạng và che dữ liệu</strong><p>Đối chiếu thứ hạng của hai phương pháp và đo sai số tăng khi che các ô được xếp hạng cao.</p></div></div></div>
+          <p class="scientific-note">Giải thích mô tả cách mô hình TCN đã huấn luyện (khởi tạo 2026) sử dụng dữ liệu, không chứng minh nguyên nhân gây ô nhiễm. Che dữ liệu có thể tạo ra đầu vào ít gặp trong thực tế.</p>
+        </section>
+
+        <!-- ============ DỮ LIỆU ============ -->
+        <section class="page-panel" id="page-data">
+          <div class="page-intro"><div><h1>Bộ dữ liệu nghiên cứu</h1><p>Chuỗi PM2.5 theo giờ từ một cảm biến quan trắc tại TP.HCM (nguồn OpenAQ), ghép với số liệu khí tượng (nguồn Open-Meteo), từ 19/11/2024 đến 22/03/2026.</p></div></div>
+          <div class="kpi-row"><article class="kpi-card"><div class="kpi-top"><span>Số giờ có quan trắc</span></div><div><strong id="dataRows" class="num">—</strong></div><div class="kpi-foot">Mỗi dòng là một giờ</div></article><article class="kpi-card"><div class="kpi-top"><span>Biến đầu vào</span></div><div><strong class="num">14</strong></div><div class="kpi-foot">1 PM2.5, 8 khí tượng, 5 thời gian</div></article><article class="kpi-card"><div class="kpi-top"><span>Khoảng gián đoạn</span></div><div><strong id="dataGaps" class="num">—</strong></div><div class="kpi-foot">Không tạo cửa sổ cắt qua khoảng trống</div></article><article class="kpi-card"><div class="kpi-top"><span>Giờ thiếu quan trắc</span></div><div><strong id="dataMissing" class="num">—</strong></div><div class="kpi-foot">Không nội suy giá trị giả</div></article></div>
+          <article class="glass-card"><div class="card-head"><div><h3>PM2.5 trung bình theo ngày</h3><p>Trung bình các giờ có quan trắc trong ngày, trên nền các mức tham chiếu.</p></div><div class="segmented" id="periodFilter"><button data-period="30">30 ngày</button><button data-period="90" class="active">90 ngày</button><button data-period="365">1 năm</button><button data-period="all">Tất cả</button></div></div><div id="dataTrendChart" class="plot-box mega"></div></article>
+          <div class="split-grid equal-grid"><article class="glass-card"><div class="card-head"><div><h3>Phân bố nồng độ theo giờ</h3><p>Số giờ quan trắc ở mỗi khoảng nồng độ, tô màu theo mức tham chiếu.</p></div></div><div id="dataHistogramChart" class="plot-box tall"></div><div class="band-legend compact" id="bandLegendData"></div></article><article class="glass-card"><div class="card-head"><div><h3>Chu kỳ trong ngày</h3><p>PM2.5 trung bình theo giờ Việt Nam: cao nhất vào buổi sáng.</p></div></div><div id="dataHourlyChart" class="plot-box tall"></div></article></div>
+          <article class="glass-card"><div class="card-head"><div><h3>PM2.5 trung bình theo tháng</h3><p>Chỉ tính trên các giờ có quan trắc. Các tháng có nhiều giờ thiếu (01/2025, 06/2025) cần đọc thận trọng.</p></div></div><div id="dataMonthlyChart" class="plot-box medium"></div></article>
+          <p class="scientific-note">Dữ liệu đến từ một điểm quan trắc, không đại diện đồng đều cho mọi quận, huyện của TP.HCM. Nguồn: <a href="https://github.com/thaortrinh/pm25-hcmc" target="_blank" rel="noopener noreferrer">thaortrinh/pm25-hcmc</a>.</p>
+        </section>
+
+        <!-- ============ PHƯƠNG PHÁP ============ -->
+        <section class="page-panel" id="page-method">
+          <div class="page-intro"><div><h1>Phương pháp và khả năng kiểm chứng</h1><p>Mỗi dự báo trên trang có thể truy về mô hình đã lưu, biến đầu vào, mốc thời gian và giao thức đánh giá.</p></div></div>
+          <div class="workflow-grid"><div class="workflow-item"><span>1</span><div><strong>Dữ liệu gốc</strong><p>10.409 giờ quan trắc, 26 cột PM2.5 và khí tượng.</p></div></div><div class="workflow-arrow">→</div><div class="workflow-item"><span>2</span><div><strong>Kiểm tra liên tục</strong><p>Phát hiện 50 khoảng trống; chỉ giữ cửa sổ 54 giờ liền mạch.</p></div></div><div class="workflow-arrow">→</div><div class="workflow-item"><span>3</span><div><strong>Dự báo nhiều đầu ra</strong><p>48 giờ × 14 biến cho ra PM2.5 tại 6 giờ tiếp theo.</p></div></div><div class="workflow-arrow">→</div><div class="workflow-item"><span>4</span><div><strong>Đánh giá và giải thích</strong><p>Kiểm tra ngoài mẫu bằng RMSE, MAE, R²; giải thích bằng SHAP và Gradient tích phân.</p></div></div></div>
+          <div class="split-grid equal-grid"><article class="glass-card"><div class="card-head"><div><h3>Giao thức thí nghiệm</h3></div></div><div class="protocol-table"><div><span>Đầu vào</span><strong>48 giờ × 14 biến</strong></div><div><span>Đầu ra</span><strong>PM2.5 tại t+1 … t+6</strong></div><div><span>Huấn luyện / kiểm định / kiểm tra</span><strong>6.219 / 1.083 / 1.557 mẫu</strong></div><div><span>Cách chia</span><strong>Theo thứ tự thời gian</strong></div><div><span>Huấn luyện</span><strong>1 lần khởi tạo mỗi mô hình, CPU, dừng sớm</strong></div><div><span>Chỉ số báo cáo</span><strong>Trung bình 6 giờ dự báo</strong></div><div><span>Chọn mô hình học sâu</span><strong>TCN, theo tập kiểm định</strong></div><div><span>Mức tham chiếu</span><strong>Dự báo giữ nguyên giá trị hiện tại</strong></div></div></article><article class="glass-card"><div class="card-head"><div><h3>Nguồn và giới hạn</h3></div></div><div class="source-summary"><div class="source-logo">↗</div><strong>Dữ liệu PM2.5 và khí tượng TP.HCM</strong><a href="https://github.com/thaortrinh/pm25-hcmc" target="_blank" rel="noopener noreferrer">github.com/thaortrinh/pm25-hcmc</a></div><p class="card-paragraph">PM2.5 từ một cảm biến OpenAQ; khí tượng từ Open-Meteo. Bộ dữ liệu do nhóm tác giả khác công bố, đồ án sử dụng lại và ghi nguồn. Mô hình đã huấn luyện chạy trên máy; khi có Internet, ứng dụng lấy PM2.5 mô phỏng của CAMS và khí tượng Open-Meteo để suy luận mới. Đầu vào này khác nguồn quan trắc lịch sử, nên kết quả cần được kiểm định ngoài miền trước khi suy ra hiệu năng thực tế.</p></article></div>
+          <p class="scientific-note">Nguồn dữ liệu trực tuyến: CAMS Global Atmospheric Composition Forecasts, cung cấp qua <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Open-Meteo Air Quality API</a>. Theo điều khoản nguồn, ghi nhận CAMS và Open-Meteo. Mô hình AERIS không phải là mô hình CAMS.</p><div class="method-info"><div class="method-heading">Lưu ý khi đọc kết quả</div><div class="method-cards"><div><span>Dữ liệu</span><strong>Thí nghiệm lịch sử</strong><p>Dữ liệu nghiên cứu phục vụ đánh giá được lưu riêng; dữ liệu mới lấy từ API CAMS khi có mạng.</p></div><div><span>Mô hình</span><strong>Một lần huấn luyện mỗi mô hình</strong><p>Chênh lệch nhỏ giữa các mô hình chưa đủ để kết luận ưu thế thống kê.</p></div><div><span>Giải thích</span><strong>Không phải quan hệ nhân quả</strong><p>Hai phương pháp kiểm chứng lẫn nhau nhưng không thay thế nghiên cứu cơ chế vật lý.</p></div></div></div>
+        </section>
+
+
+    <footer class="app-footer">
+      <div class="footer-main">
+        <div class="footer-brand">
+          <strong>AERIS</strong>
+          <p>Hệ thống dự báo bụi mịn PM2.5 tại TP. Hồ Chí Minh</p>
+          <span class="footer-project-type">ĐỒ ÁN TỐT NGHIỆP · NĂM 2026</span>
+        </div>
+        <div class="footer-student">
+          <span class="footer-label">SINH VIÊN THỰC HIỆN</span>
+          <strong id="studentName">NGUYỄN LÊ NGỌC CHÂU</strong>
+          <div class="student-meta"><span id="studentIdRow">MSSV: <b id="studentId">1150070003</b></span><span id="studentClassRow" hidden>Lớp: <b id="studentClass"></b></span></div>
+          <div class="footer-supervisor"><span class="footer-label">GIẢNG VIÊN HƯỚNG DẪN</span><strong id="supervisorName">TS. Dương Thị Thúy Nga</strong></div>
+        </div>
+        <nav class="footer-nav" aria-label="Liên kết cuối trang">
+          <button type="button" data-goto="overview">Tổng quan</button>
+          <button type="button" data-goto="forecast">Dự báo</button>
+          <button type="button" data-goto="models">Đánh giá</button>
+          <button type="button" data-goto="method">Phương pháp</button>
+        </nav>
+      </div>
+      <div class="footer-bottom"><span>© <span id="copyrightYear">2026</span> AERIS · Bảo lưu mọi quyền</span><span>TP. Hồ Chí Minh, Việt Nam</span></div>
+    </footer>
+
+        </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop" id="helpModal" hidden><div class="modal"><button id="helpClose" class="modal-close" aria-label="Đóng">×</button><h3>Thông tin nguồn dữ liệu</h3><p>Trang tổng quan ưu tiên PM2.5 mới nhất từ mô hình khí quyển CAMS qua Open-Meteo. Đây là giá trị ước tính trên ô lưới, không phải phép đo tại trạm quan trắc. Các mô hình học sâu AERIS dự báo từ cửa sổ 48 giờ khi đủ dữ liệu đầu vào.</p><p>Dữ liệu huấn luyện và đánh giá lịch sử lấy từ nguồn OpenAQ và Open-Meteo. Suy luận trên nguồn CAMS mới là ứng dụng ngoài miền dữ liệu huấn luyện, chưa có chỉ số kiểm định độc lập. Nguồn trực tuyến: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">CAMS / Open-Meteo</a>.</p><button class="btn-dark full-width" id="helpConfirm">Đã hiểu</button></div></div>
+</body>
+</html>
