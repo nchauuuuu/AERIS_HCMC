@@ -694,7 +694,7 @@ if cloudPort := os.Getenv("PORT"); cloudPort != "" {
 	fmt.Println(" Anh TP.HCM (Pexels) tai 1 lan khi co mang, luu o _ANH_PEXELS.")
 	fmt.Println(" Du lieu lich su: 19/11/2024 - 22/03/2026 (UTC).")
 	fmt.Println(" Dong cua so nay de tat may chu localhost.")
-	if !*noBrowser {
+		if !*noBrowser && os.Getenv("PORT") == "" {
 		go func() { time.Sleep(600 * time.Millisecond); openBrowser(url) }()
 	}
 	server := &http.Server{ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: 1 << 20}
